@@ -15,6 +15,7 @@
   .row span{width:84px;}
   .row input[type=range]{flex:1;accent-color:#38bdf8;}
   .row b{width:74px;text-align:right;color:#38bdf8;}
+  select{flex:1;background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:8px;padding:8px;font-size:13px;}
   .themes{display:flex;gap:8px;margin:14px 0 8px;}
   .themes button{flex:1;padding:10px 0;border:2px solid transparent;border-radius:10px;font-weight:600;color:#fff;font-size:13px;}
   .themes button.on{border-color:#fff;}
@@ -25,12 +26,16 @@
   .card b{font-size:18px;}
   .build{background:#1e293b;border-radius:12px;padding:12px;margin:14px 0;}
   .build h3{margin:0 0 8px;font-size:15px;}
+  .build .card{background:#0f172a;}
   .btns{display:flex;gap:8px;}
   .btns button{flex:1;padding:10px 0;border:0;border-radius:10px;font-weight:600;font-size:13px;color:#fff;background:#334155;}
   .btns button#bBuild{background:#16a34a;}
   .bar{height:10px;background:#0f172a;border-radius:6px;overflow:hidden;margin:12px 0 6px;}
   .bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#38bdf8,#a78bfa);}
   .prog{display:flex;justify-content:space-between;font-size:13px;color:#94a3b8;}
+  .legend{display:flex;justify-content:space-between;font-size:11px;color:#94a3b8;margin:8px 0;}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px;}
+  .verdict{font-size:13px;margin-top:10px;line-height:1.4;}
   .note{font-size:12px;color:#94a3b8;margin-top:14px;line-height:1.5;}
 </style>
 </head>
@@ -49,6 +54,34 @@
     <div class="row"><span>Speed</span><input type="range" id="sp" min="0.3" max="4" step="0.1" value="1"><b id="spo"></b></div>
     <div class="bar"><i id="barfill"></i></div>
     <div class="prog"><span id="pr"></span><span id="pc"></span></div>
+  </div>
+
+  <div class="build">
+    <h3>Load simulation</h3>
+    <div class="opts" style="margin:0 0 4px"><label><input type="checkbox" id="ld"> Show loads on columns</label></div>
+    <div class="row"><span>Use</span>
+      <select id="use">
+        <option value="2">Home (2 kN/m²)</option>
+        <option value="3" selected>Office (3 kN/m²)</option>
+        <option value="5">Public hall (5 kN/m²)</option>
+      </select>
+    </div>
+    <div class="row"><span>Column size</span><input type="range" id="cs" min="0.3" max="1" step="0.05" value="0.5"><b id="cso"></b></div>
+    <div class="note" style="margin:6px 0 4px">Column stress by floor. Floor 1 is at the bottom and the dashed line is the limit.</div>
+    <canvas id="chart" height="10" style="width:100%;display:block"></canvas>
+    <div class="legend">
+      <span><i style="background:#22c55e"></i>Low</span>
+      <span><i style="background:#eab308"></i>Medium</span>
+      <span><i style="background:#ef4444"></i>High</span>
+      <span>- - limit</span>
+    </div>
+    <div class="grid">
+      <div class="card"><small>Total load</small><b id="l1"></b></div>
+      <div class="card"><small>Load per base column</small><b id="l2"></b></div>
+      <div class="card"><small>Base column stress</small><b id="l3"></b></div>
+      <div class="card"><small>Utilisation</small><b id="l4"></b></div>
+    </div>
+    <div class="verdict" id="verdict"></div>
   </div>
 
   <div class="row"><span>Floors</span><input type="range" id="fl" min="1" max="20" value="8"><b id="flo"></b></div>
@@ -78,7 +111,7 @@
     <div class="card"><small>Height / width</small><b id="c7"></b></div>
     <div class="card"><small>Rough cost</small><b id="c8"></b></div>
   </div>
-  <div class="note">Educational model only. Slabs are 0.2 m thick, columns are 0.5 m square on a grid of about 5 m, and concrete is priced at a flat $150 per m³. Not for real structural design.</div>
+  <div class="note">Educational model only. Slabs are 0.2 m thick, columns are square on a grid of about 5 m, and concrete is priced at a flat $150 per m³. Loads use 6.5 kN/m² dead load plus the live load you choose, shared equally between columns, with a simplified limit of 8 MPa. Column weight, wind, earthquakes and reinforcement are ignored. Not for real structural design.</div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -86,7 +119,7 @@
 <script>
 var $=function(id){return document.getElementById(id);};
 var box=$('view');
-var SLAB=0.2, COL=0.5, PRICE=150;
+var SLAB=0.2, COL=0.5, PRICE=150, DEAD=6.5, ALLOW=8;
 
 var THEMES={
   ocean:{sky:0x9ad1f5,ground:0xcfe3d4,wall:'#e8eef5',win:'#2b7bd1',slab:0xb8c2cc,basic:false,amb:0.7,sun:0.8},
@@ -133,15 +166,16 @@ scene.add(grid);
 var group=new THREE.Group();
 scene.add(group);
 var junk=[];
-var floors=[], facades=[], roof=null;
+var floors=[], facades=[], colMats=[], roof=null;
 var N=1, perFloor=0, roofConc=0;
+var loadsU=[1];
 var p=1, playing=false;
 
 function track(o){junk.push(o);return o;}
 function clear(){
   for(var i=group.children.length-1;i>=0;i--){group.remove(group.children[i]);}
   junk.forEach(function(o){o.dispose();});
-  junk=[]; floors=[]; facades=[]; roof=null;
+  junk=[]; floors=[]; facades=[]; colMats=[]; roof=null;
 }
 function put(parent,m,shadow){
   m.castShadow=shadow!==false;
@@ -166,11 +200,50 @@ function faceMat(tex,t){
   return track(t.basic?new THREE.MeshBasicMaterial({map:tex}):new THREE.MeshLambertMaterial({map:tex}));
 }
 function fmt(x,d){return x.toLocaleString(undefined,{maximumFractionDigits:d});}
+function hueOf(u){return Math.max(0,120*(1-Math.min(u,1.1)/1.1));}
+function colorCss(u){return 'hsl('+hueOf(u)+',75%,50%)';}
+
+function setFacades(){
+  var hide=$('st').checked||$('ld').checked;
+  facades.forEach(function(f){f.visible=!hide;});
+}
+function applyColors(){
+  var on=$('ld').checked;
+  for(var k=0;k<colMats.length;k++){
+    if(on){colMats[k].color.setHSL(hueOf(loadsU[k])/360,0.75,0.5);}
+    else{colMats[k].color.set(0x64748b);}
+  }
+}
+function drawChart(){
+  var cv=$('chart'), w=cv.clientWidth||300;
+  var rowH=Math.max(8,Math.min(22,Math.floor(300/N)));
+  cv.width=w; cv.height=rowH*N;
+  var g=cv.getContext('2d');
+  g.clearRect(0,0,w,cv.height);
+  var maxU=Math.max(1.2,loadsU[0]);
+  var labelW=34, usable=w-labelW-4;
+  for(var k=0;k<N;k++){
+    var y=(N-1-k)*rowH;
+    g.fillStyle=colorCss(loadsU[k]);
+    g.fillRect(labelW,y+1,usable*(loadsU[k]/maxU),rowH-2);
+    if(rowH>=11){
+      g.fillStyle='#94a3b8';
+      g.font='11px system-ui';
+      g.fillText('F'+(k+1),2,y+rowH-3);
+    }
+  }
+  var x1=labelW+usable*(1/maxU);
+  g.strokeStyle='#f8fafc';
+  g.setLineDash([4,3]);
+  g.beginPath(); g.moveTo(x1,0); g.lineTo(x1,cv.height); g.stroke();
+  g.setLineDash([]);
+}
 
 function build(){
   clear();
   var t=THEMES[theme];
   var n=+$('fl').value, H=+$('fh').value, L=+$('le').value, W=+$('wi').value;
+  COL=+$('cs').value;
   var total=n*H;
   N=n;
 
@@ -189,7 +262,6 @@ function build(){
   var facGeo=track(new THREE.BoxGeometry(fw,fhgt,fd));
   var nx=Math.ceil(L/5)+1, nz=Math.ceil(W/5)+1;
   var colGeo=track(new THREE.BoxGeometry(COL,H,COL));
-  var colMat=track(new THREE.MeshLambertMaterial({color:0x64748b}));
 
   for(var k=0;k<n;k++){
     var g=new THREE.Group();
@@ -198,9 +270,11 @@ function build(){
     var f=put(g,new THREE.Mesh(facGeo,[mx,mx,topMat,topMat,mz,mz]),false);
     f.position.y=SLAB+fhgt/2;
     facades.push(f);
+    var cm=track(new THREE.MeshLambertMaterial({color:0x64748b}));
+    colMats.push(cm);
     for(var i=0;i<nx;i++){
       for(var j=0;j<nz;j++){
-        var c=put(g,new THREE.Mesh(colGeo,colMat));
+        var c=put(g,new THREE.Mesh(colGeo,cm));
         c.position.set(-L/2+COL/2+i*(L-COL)/(nx-1),H/2,-W/2+COL/2+j*(W-COL)/(nz-1));
       }
     }
@@ -214,7 +288,6 @@ function build(){
   put(roof,new THREE.Mesh(track(new THREE.BoxGeometry(4,2.5,4)),track(new THREE.MeshLambertMaterial({color:0x475569})))).position.y=SLAB+1.25;
   group.add(roof);
 
-  facades.forEach(function(f){f.visible=!$('st').checked;});
   controls.target.set(0,total/2,0);
 
   var foot=L*W;
@@ -226,6 +299,7 @@ function build(){
   $('fho').textContent=H.toFixed(1)+' m';
   $('leo').textContent=L+' m';
   $('wio').textContent=W+' m';
+  $('cso').textContent=COL.toFixed(2)+' m';
   $('c1').textContent=fmt(total,1)+' m';
   $('c2').textContent=fmt(foot,0)+' m²';
   $('c3').textContent=fmt(foot*n,0)+' m²';
@@ -234,6 +308,31 @@ function build(){
   $('c6').textContent=fmt(conc,1)+' m³';
   $('c7').textContent=(total/Math.min(L,W)).toFixed(2);
   $('c8').textContent='$'+fmt(conc*PRICE,0);
+
+  var live=+$('use').value;
+  var w=foot*(DEAD+live);
+  var ncols=nx*nz;
+  loadsU=[];
+  var s0=0, P0=0;
+  for(var q=0;q<n;q++){
+    var P=(n-q)*w/ncols;
+    var s=P/(COL*COL)/1000;
+    if(q===0){P0=P;s0=s;}
+    loadsU.push(s/ALLOW);
+  }
+  var u0=loadsU[0];
+  $('l1').textContent=fmt(n*w/1000,1)+' MN';
+  $('l2').textContent=fmt(P0,0)+' kN';
+  $('l3').textContent=s0.toFixed(1)+' MPa';
+  $('l4').textContent=Math.round(u0*100)+' %';
+  var v=$('verdict');
+  if(u0<0.6){v.textContent='Comfortable: the bottom columns have plenty of spare capacity in this simple model.';v.style.color='#22c55e';}
+  else if(u0<=1){v.textContent='Getting tight: the bottom columns have little spare capacity left.';v.style.color='#eab308';}
+  else{v.textContent='Overstressed: make the columns bigger or reduce the floors.';v.style.color='#ef4444';}
+
+  setFacades();
+  applyColors();
+  drawChart();
 
   p=n;
   playing=false;
@@ -260,10 +359,12 @@ function resize(){
   renderer.setSize(w,h);
   camera.aspect=w/h;
   camera.updateProjectionMatrix();
+  drawChart();
 }
 
-['fl','fh','le','wi'].forEach(function(id){$(id).addEventListener('input',build);});
-$('st').addEventListener('change',function(){facades.forEach(function(f){f.visible=!$('st').checked;});});
+['fl','fh','le','wi','cs','use'].forEach(function(id){$(id).addEventListener('input',build);});
+$('st').addEventListener('change',setFacades);
+$('ld').addEventListener('change',function(){setFacades();applyColors();});
 $('ro').addEventListener('change',function(){controls.autoRotate=$('ro').checked;});
 $('sp').addEventListener('input',function(){$('spo').textContent=(+$('sp').value).toFixed(1)+' fl/s';});
 $('bBuild').addEventListener('click',function(){p=0;playing=true;$('bPause').textContent='Pause';applyProgress();});
