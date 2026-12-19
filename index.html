@@ -1,406 +1,204 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BuildSmart 3D</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <style>
-  *{box-sizing:border-box}
-  body{margin:0;font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;}
-  header{padding:14px 16px;background:linear-gradient(90deg,#2563eb,#7c3aed);font-size:20px;font-weight:700;}
-  header small{display:block;font-size:12px;font-weight:400;opacity:.85;}
-  #view{width:100%;height:50vh;touch-action:none;}
-  #panel{padding:12px 16px 28px;}
-  .row{display:flex;align-items:center;gap:10px;margin:10px 0;font-size:14px;}
-  .row span{width:84px;}
-  .row input[type=range]{flex:1;accent-color:#38bdf8;}
-  .row b{width:74px;text-align:right;color:#38bdf8;}
-  select{flex:1;background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:8px;padding:8px;font-size:13px;}
-  .themes{display:flex;gap:8px;margin:14px 0 8px;}
-  .themes button{flex:1;padding:10px 0;border:2px solid transparent;border-radius:10px;font-weight:600;color:#fff;font-size:13px;}
-  .themes button.on{border-color:#fff;}
-  .opts{display:flex;gap:18px;font-size:14px;margin:10px 0 14px;}
-  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
-  .card{background:#1e293b;border-radius:12px;padding:10px 12px;}
-  .card small{color:#94a3b8;font-size:12px;display:block;}
-  .card b{font-size:18px;}
-  .build{background:#1e293b;border-radius:12px;padding:12px;margin:14px 0;}
-  .build h3{margin:0 0 8px;font-size:15px;}
-  .build .card{background:#0f172a;}
-  .btns{display:flex;gap:8px;}
-  .btns button{flex:1;padding:10px 0;border:0;border-radius:10px;font-weight:600;font-size:13px;color:#fff;background:#334155;}
-  .btns button#bBuild{background:#16a34a;}
-  .bar{height:10px;background:#0f172a;border-radius:6px;overflow:hidden;margin:12px 0 6px;}
-  .bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#38bdf8,#a78bfa);}
-  .prog{display:flex;justify-content:space-between;font-size:13px;color:#94a3b8;}
-  .legend{display:flex;justify-content:space-between;font-size:11px;color:#94a3b8;margin:8px 0;}
-  .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px;}
-  .verdict{font-size:13px;margin-top:10px;line-height:1.4;}
-  .note{font-size:12px;color:#94a3b8;margin-top:14px;line-height:1.5;}
+:root{--bg:#14202b;--panel:#1d2d3b;--line:#34495c;--ink:#e8eef3;--mute:#9fb2c2;--acc:#f2b632;--ok:#5fd08a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+header{padding:14px 16px 6px}
+h1{margin:0;font-size:22px;letter-spacing:.3px}
+h1 span{color:var(--acc)}
+header p{margin:2px 0 0;color:var(--mute);font-size:13px}
+#view{width:100%;height:42vh;min-height:260px;touch-action:none;display:block}
+nav{display:flex;gap:6px;padding:8px 12px;overflow-x:auto}
+nav button{flex:1;white-space:nowrap;background:var(--panel);color:var(--mute);border:1px solid var(--line);padding:9px 12px;border-radius:6px;font-size:14px}
+nav button.on{background:var(--acc);color:#1a1a1a;border-color:var(--acc);font-weight:600}
+section{display:none;padding:6px 16px 28px}
+section.on{display:block}
+label{display:flex;justify-content:space-between;margin-top:12px;color:var(--mute);font-size:14px}
+label b{color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+select,.btn{width:100%;padding:11px;margin-top:8px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;font-size:15px}
+.btn{background:var(--acc);color:#1a1a1a;font-weight:600;border:0}
+table{width:100%;border-collapse:collapse;margin-top:14px}
+td{padding:8px 0;border-bottom:1px solid var(--line)}
+td:last-child{text-align:right;font-weight:600}
+.note{color:var(--mute);font-size:13px;margin-top:12px}
+.q{margin-top:16px}
+.q p{margin:0 0 6px;font-weight:600}
+.q button{display:block;width:100%;text-align:left;margin-top:6px;padding:10px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;font-size:14px}
+.q button.right{border-color:var(--ok);background:#1f3d2d}
+.q button.wrong{border-color:#e0605a;background:#3d2222}
+.bar{height:14px;margin:4px 0;border-radius:2px}.row{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute)}.row i{width:24px;font-style:normal}.cht{position:relative;margin-top:10px;padding-right:2px}.lim{position:absolute;right:0;top:0;bottom:0;border-left:2px dashed var(--mute)}.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.cards div{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px}.cards small{color:var(--mute);display:block}.cards b{font-size:20px}.prog{height:10px;background:var(--panel);border-radius:5px;margin-top:12px;overflow:hidden}.prog div{height:100%;width:0;background:linear-gradient(90deg,#3b9ae1,#8a6fd8)}.two{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.two .btn{margin-top:8px;padding:9px 4px;font-size:14px}.stat{display:flex;justify-content:space-between;color:var(--mute);font-size:13px;margin-top:6px}#score{margin-top:16px;color:var(--acc);font-weight:600}
+.safe{color:var(--ok)}.warn{color:#e0605a}
 </style>
 </head>
 <body>
-<header>BuildSmart 3D<small>Design a building and see the numbers</small></header>
-<div id="view"></div>
-<div id="panel">
+<header><h1>Build<span>Smart</span> 3D</h1><p>Design a building, check the numbers, learn the basics.</p></header>
+<canvas id="view"></canvas>
+<nav>
+<button class="on" data-t="design">Design</button>
+<button data-t="calc">Calculator</button>
+<button data-t="load">Load check</button>
+<button data-t="learn">Learn</button>
+</nav>
 
-  <div class="build">
-    <h3>Construction</h3>
-    <div class="btns">
-      <button id="bBuild">Build</button>
-      <button id="bPause">Pause</button>
-      <button id="bDone">Show complete</button>
-    </div>
-    <div class="row"><span>Speed</span><input type="range" id="sp" min="0.3" max="4" step="0.1" value="1"><b id="spo"></b></div>
-    <div class="bar"><i id="barfill"></i></div>
-    <div class="prog"><span id="pr"></span><span id="pc"></span></div>
-  </div>
+<section id="design" class="on">
+<label>Width <b id="vW">12 m</b></label><input id="W" type="range" min="6" max="30" value="12">
+<label>Length <b id="vL">16 m</b></label><input id="L" type="range" min="6" max="40" value="16">
+<label>Floors <b id="vF">4</b></label><input id="F" type="range" min="1" max="20" value="4">
+<label>Floor height <b id="vH">3.2 m</b></label><input id="H" type="range" min="2.4" max="5" step="0.1" value="3.2">
+<div class="two"><button class="btn" id="bBuild">Build</button><button class="btn" id="bPause">Pause</button><button class="btn" id="bShow">Show complete</button></div>
+<label>Speed <b id="vS">1.0 fl/s</b></label><input id="S" type="range" min="0.2" max="3" step="0.1" value="1">
+<div class="prog"><div id="pg"></div></div>
+<div class="stat"><span id="pT">Complete: 4 floors</span><span id="pV"></span></div>
+<p class="note">Drag to rotate. Pinch or scroll to zoom.</p>
+</section>
 
-  <div class="build">
-    <h3>Load simulation</h3>
-    <div class="opts" style="margin:0 0 4px"><label><input type="checkbox" id="ld"> Show loads on columns</label></div>
-    <div class="row"><span>Use</span>
-      <select id="use">
-        <option value="2">Home (2 kN/m²)</option>
-        <option value="3" selected>Office (3 kN/m²)</option>
-        <option value="5">Public hall (5 kN/m²)</option>
-      </select>
-    </div>
-    <div class="row"><span>Column size</span><input type="range" id="cs" min="0.3" max="1" step="0.05" value="0.5"><b id="cso"></b></div>
-    <div class="note" style="margin:6px 0 4px">Column stress by floor. Floor 1 is at the bottom and the dashed line is the limit.</div>
-    <canvas id="chart" height="10" style="width:100%;display:block"></canvas>
-    <div class="legend">
-      <span><i style="background:#22c55e"></i>Low</span>
-      <span><i style="background:#eab308"></i>Medium</span>
-      <span><i style="background:#ef4444"></i>High</span>
-      <span>- - limit</span>
-    </div>
-    <div class="grid">
-      <div class="card"><small>Total load</small><b id="l1"></b></div>
-      <div class="card"><small>Load per base column</small><b id="l2"></b></div>
-      <div class="card"><small>Base column stress</small><b id="l3"></b></div>
-      <div class="card"><small>Utilisation</small><b id="l4"></b></div>
-    </div>
-    <div class="verdict" id="verdict"></div>
-  </div>
+<section id="calc">
+<table>
+<tr><td>Floor area (one floor)</td><td id="rA"></td></tr>
+<tr><td>Total floor area</td><td id="rT"></td></tr>
+<tr><td>Building height</td><td id="rHt"></td></tr>
+<tr><td>Volume</td><td id="rV"></td></tr>
+<tr><td>Slab concrete (150 mm)</td><td id="rC"></td></tr>
+<tr><td>Wall area (outer)</td><td id="rWl"></td></tr>
+<tr><td>Columns (6 m grid)</td><td id="rCo"></td></tr>
+</table>
+<p class="note">Estimates for learning. They change when you move the Design sliders.</p>
+</section>
 
-  <div class="row"><span>Floors</span><input type="range" id="fl" min="1" max="20" value="8"><b id="flo"></b></div>
-  <div class="row"><span>Floor height</span><input type="range" id="fh" min="2.8" max="4.5" step="0.1" value="3"><b id="fho"></b></div>
-  <div class="row"><span>Length</span><input type="range" id="le" min="10" max="40" value="22"><b id="leo"></b></div>
-  <div class="row"><span>Width</span><input type="range" id="wi" min="8" max="30" value="14"><b id="wio"></b></div>
+<section id="load">
+<h3 style="margin:10px 0 0">Load simulation</h3>
+<label style="justify-content:flex-start;gap:10px;align-items:center"><input type="checkbox" id="showL"> Show loads on columns</label>
+<label>Use</label>
+<select id="use"><option value="2">Home (2 kN/m²)</option><option value="3" selected>Office (3 kN/m²)</option><option value="5">Crowd or shop (5 kN/m²)</option></select>
+<label>Column size <b id="vC">0.40 m</b></label><input id="col" type="range" min="0.2" max="1" step="0.05" value="0.4">
+<p class="note">Column stress by floor. Floor 1 is at the bottom and the dashed line is the limit.</p>
+<div class="cht" id="chart"></div>
+<div class="row" style="margin-top:8px"><span style="color:#5fd08a">■ Low</span><span style="color:#f2b632">■ Medium</span><span style="color:#e0605a">■ High</span><span style="margin-left:auto">- - limit</span></div>
+<div class="cards"><div><small>Total load</small><b id="lT"></b></div><div><small>Load per base column</small><b id="lc"></b></div><div><small>Base column stress</small><b id="ls"></b></div><div><small>Utilisation</small><b id="lu"></b></div></div>
+<p id="lr" style="margin-top:14px"></p>
+<p class="note">Simplified model (dead load 5 kN/m², stress limit 8 MPa). Real design needs a licensed engineer.</p>
+</section>
 
-  <div class="themes">
-    <button data-t="ocean" class="on" style="background:#2b7bd1">Ocean</button>
-    <button data-t="sunset" style="background:#d9531e">Sunset</button>
-    <button data-t="forest" style="background:#2f8f5b">Forest</button>
-    <button data-t="night" style="background:#4338ca">Night</button>
-  </div>
+<section id="learn">
+<div id="quiz"></div>
+<div id="score"></div>
+</section>
 
-  <div class="opts">
-    <label><input type="checkbox" id="st"> Structure only</label>
-    <label><input type="checkbox" id="ro" checked> Auto-rotate</label>
-  </div>
-
-  <div class="grid">
-    <div class="card"><small>Building height</small><b id="c1"></b></div>
-    <div class="card"><small>Footprint area</small><b id="c2"></b></div>
-    <div class="card"><small>Total floor area</small><b id="c3"></b></div>
-    <div class="card"><small>Volume</small><b id="c4"></b></div>
-    <div class="card"><small>Columns</small><b id="c5"></b></div>
-    <div class="card"><small>Concrete</small><b id="c6"></b></div>
-    <div class="card"><small>Height / width</small><b id="c7"></b></div>
-    <div class="card"><small>Rough cost</small><b id="c8"></b></div>
-  </div>
-  <div class="note">Educational model only. Slabs are 0.2 m thick, columns are square on a grid of about 5 m, and concrete is priced at a flat $150 per m³. Loads use 6.5 kN/m² dead load plus the live load you choose, shared equally between columns, with a simplified limit of 8 MPa. Column weight, wind, earthquakes and reinforcement are ignored. Not for real structural design.</div>
-</div>
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
-var $=function(id){return document.getElementById(id);};
-var box=$('view');
-var SLAB=0.2, COL=0.5, PRICE=150, DEAD=6.5, ALLOW=8;
+var $=function(i){return document.getElementById(i)};
+var cv=$('view'),R=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));
+var S=new THREE.Scene();S.background=new THREE.Color(0x14202b);
+var cam=new THREE.PerspectiveCamera(50,1,.1,500);
+S.add(new THREE.HemisphereLight(0xffffff,0x334455,.9));
+var sun=new THREE.DirectionalLight(0xffffff,.6);sun.position.set(30,50,20);S.add(sun);
+var grid=new THREE.GridHelper(80,40,0x4a6075,0x2a3c4c);S.add(grid);
+var bld=new THREE.Group();S.add(bld);
+var rot=.8,pit=.5,dist=40,shown=99;
 
-var THEMES={
-  ocean:{sky:0x9ad1f5,ground:0xcfe3d4,wall:'#e8eef5',win:'#2b7bd1',slab:0xb8c2cc,basic:false,amb:0.7,sun:0.8},
-  sunset:{sky:0xf8b27a,ground:0xe9d3b4,wall:'#fbe9d7',win:'#d9531e',slab:0xc9b8a8,basic:false,amb:0.7,sun:0.8},
-  forest:{sky:0xbfe3b4,ground:0x8fbf7a,wall:'#e9f1e4',win:'#2f8f5b',slab:0xb5c4aa,basic:false,amb:0.7,sun:0.8},
-  night:{sky:0x0b1226,ground:0x1b2438,wall:'#1a2236',win:'#ffd24a',slab:0x3a4560,basic:true,amb:0.35,sun:0.25}
-};
-var theme='ocean';
-
-var scene=new THREE.Scene();
-scene.background=new THREE.Color(0x9ad1f5);
-scene.fog=new THREE.Fog(0x9ad1f5,90,260);
-var camera=new THREE.PerspectiveCamera(50,1,0.1,600);
-camera.position.set(42,28,42);
-var renderer=new THREE.WebGLRenderer({antialias:true});
-renderer.shadowMap.enabled=true;
-box.appendChild(renderer.domElement);
-var controls=new THREE.OrbitControls(camera,renderer.domElement);
-controls.enableDamping=true;
-controls.autoRotate=true;
-controls.autoRotateSpeed=1.5;
-controls.maxPolarAngle=Math.PI/2-0.02;
-
-var amb=new THREE.AmbientLight(0xffffff,0.7);
-scene.add(amb);
-var sun=new THREE.DirectionalLight(0xffffff,0.8);
-sun.position.set(30,60,25);
-sun.castShadow=true;
-sun.shadow.mapSize.set(1024,1024);
-var sc=sun.shadow.camera;
-sc.left=-60; sc.right=60; sc.top=60; sc.bottom=-60; sc.near=1; sc.far=220;
-scene.add(sun);
-
-var ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),new THREE.MeshLambertMaterial({color:0xcfe3d4}));
-ground.rotation.x=-Math.PI/2;
-ground.receiveShadow=true;
-scene.add(ground);
-var grid=new THREE.GridHelper(120,60,0x000000,0x000000);
-grid.position.y=0.02;
-grid.material.transparent=true;
-grid.material.opacity=0.12;
-scene.add(grid);
-
-var group=new THREE.Group();
-scene.add(group);
-var junk=[];
-var floors=[], facades=[], colMats=[], roof=null;
-var N=1, perFloor=0, roofConc=0;
-var loadsU=[1];
-var p=1, playing=false;
-
-function track(o){junk.push(o);return o;}
-function clear(){
-  for(var i=group.children.length-1;i>=0;i--){group.remove(group.children[i]);}
-  junk.forEach(function(o){o.dispose();});
-  junk=[]; floors=[]; facades=[]; colMats=[]; roof=null;
-}
-function put(parent,m,shadow){
-  m.castShadow=shadow!==false;
-  m.receiveShadow=true;
-  parent.add(m);
-  return m;
-}
-function makeTex(repX,t){
-  var c=document.createElement('canvas');
-  c.width=c.height=128;
-  var g=c.getContext('2d');
-  g.fillStyle=t.wall; g.fillRect(0,0,128,128);
-  g.fillStyle=t.win; g.fillRect(16,22,96,70);
-  g.fillStyle='rgba(255,255,255,0.25)'; g.fillRect(16,22,96,14);
-  g.fillStyle=t.wall; g.fillRect(62,22,4,70);
-  var tex=new THREE.CanvasTexture(c);
-  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
-  tex.repeat.set(repX,1);
-  return track(tex);
-}
-function faceMat(tex,t){
-  return track(t.basic?new THREE.MeshBasicMaterial({map:tex}):new THREE.MeshLambertMaterial({map:tex}));
-}
-function fmt(x,d){return x.toLocaleString(undefined,{maximumFractionDigits:d});}
-function hueOf(u){return Math.max(0,120*(1-Math.min(u,1.1)/1.1));}
-function colorCss(u){return 'hsl('+hueOf(u)+',75%,50%)';}
-
-function setFacades(){
-  var hide=$('st').checked||$('ld').checked;
-  facades.forEach(function(f){f.visible=!hide;});
-}
-function applyColors(){
-  var on=$('ld').checked;
-  for(var k=0;k<colMats.length;k++){
-    if(on){colMats[k].color.setHSL(hueOf(loadsU[k])/360,0.75,0.5);}
-    else{colMats[k].color.set(0x64748b);}
-  }
-}
-function drawChart(){
-  var cv=$('chart'), w=cv.clientWidth||300;
-  var rowH=Math.max(8,Math.min(22,Math.floor(300/N)));
-  cv.width=w; cv.height=rowH*N;
-  var g=cv.getContext('2d');
-  g.clearRect(0,0,w,cv.height);
-  var maxU=Math.max(1.2,loadsU[0]);
-  var labelW=34, usable=w-labelW-4;
-  for(var k=0;k<N;k++){
-    var y=(N-1-k)*rowH;
-    g.fillStyle=colorCss(loadsU[k]);
-    g.fillRect(labelW,y+1,usable*(loadsU[k]/maxU),rowH-2);
-    if(rowH>=11){
-      g.fillStyle='#94a3b8';
-      g.font='11px system-ui';
-      g.fillText('F'+(k+1),2,y+rowH-3);
-    }
-  }
-  var x1=labelW+usable*(1/maxU);
-  g.strokeStyle='#f8fafc';
-  g.setLineDash([4,3]);
-  g.beginPath(); g.moveTo(x1,0); g.lineTo(x1,cv.height); g.stroke();
-  g.setLineDash([]);
-}
-
+function vals(){return{W:+$('W').value,L:+$('L').value,F:+$('F').value,H:+$('H').value}}
 function build(){
-  clear();
-  var t=THEMES[theme];
-  var n=+$('fl').value, H=+$('fh').value, L=+$('le').value, W=+$('wi').value;
-  COL=+$('cs').value;
-  var total=n*H;
-  N=n;
-
-  scene.background.set(t.sky);
-  scene.fog.color.set(t.sky);
-  ground.material.color.set(t.ground);
-  amb.intensity=t.amb;
-  sun.intensity=t.sun;
-
-  var slabGeo=track(new THREE.BoxGeometry(L,SLAB,W));
-  var slabMat=track(new THREE.MeshLambertMaterial({color:t.slab}));
-  var fw=L-0.6, fd=W-0.6, fhgt=H-SLAB;
-  var mx=faceMat(makeTex(Math.max(1,Math.round(fd/4)),t),t);
-  var mz=faceMat(makeTex(Math.max(1,Math.round(fw/4)),t),t);
-  var topMat=track(new THREE.MeshLambertMaterial({color:t.slab}));
-  var facGeo=track(new THREE.BoxGeometry(fw,fhgt,fd));
-  var nx=Math.ceil(L/5)+1, nz=Math.ceil(W/5)+1;
-  var colGeo=track(new THREE.BoxGeometry(COL,H,COL));
-
-  for(var k=0;k<n;k++){
-    var g=new THREE.Group();
-    g.position.y=k*H;
-    put(g,new THREE.Mesh(slabGeo,slabMat)).position.y=SLAB/2;
-    var f=put(g,new THREE.Mesh(facGeo,[mx,mx,topMat,topMat,mz,mz]),false);
-    f.position.y=SLAB+fhgt/2;
-    facades.push(f);
-    var cm=track(new THREE.MeshLambertMaterial({color:0x64748b}));
-    colMats.push(cm);
-    for(var i=0;i<nx;i++){
-      for(var j=0;j<nz;j++){
-        var c=put(g,new THREE.Mesh(colGeo,cm));
-        c.position.set(-L/2+COL/2+i*(L-COL)/(nx-1),H/2,-W/2+COL/2+j*(W-COL)/(nz-1));
-      }
-    }
-    group.add(g);
-    floors.push(g);
+  var v=vals();
+  while(bld.children.length)bld.remove(bld.children[0]);
+  for(var i=0;i<v.F&&i<shown;i++){
+    var g=new THREE.BoxGeometry(v.W,v.H*.92,v.L);
+    var m=new THREE.MeshLambertMaterial({color:i%2?0xc9d6df:0xaebfcc});
+    var f=new THREE.Mesh(g,m);f.position.y=i*v.H+v.H*.46;bld.add(f);
+    var s=new THREE.Mesh(new THREE.BoxGeometry(v.W+.6,v.H*.08,v.L+.6),new THREE.MeshLambertMaterial({color:0xf2b632}));
+    s.position.y=i*v.H+v.H*.96;bld.add(s);
   }
-
-  roof=new THREE.Group();
-  roof.position.y=n*H;
-  put(roof,new THREE.Mesh(slabGeo,slabMat)).position.y=SLAB/2;
-  put(roof,new THREE.Mesh(track(new THREE.BoxGeometry(4,2.5,4)),track(new THREE.MeshLambertMaterial({color:0x475569})))).position.y=SLAB+1.25;
-  group.add(roof);
-
-  controls.target.set(0,total/2,0);
-
-  var foot=L*W;
-  perFloor=foot*SLAB+nx*nz*COL*COL*H;
-  roofConc=foot*SLAB;
-  var conc=perFloor*n+roofConc;
-
-  $('flo').textContent=n;
-  $('fho').textContent=H.toFixed(1)+' m';
-  $('leo').textContent=L+' m';
-  $('wio').textContent=W+' m';
-  $('cso').textContent=COL.toFixed(2)+' m';
-  $('c1').textContent=fmt(total,1)+' m';
-  $('c2').textContent=fmt(foot,0)+' m²';
-  $('c3').textContent=fmt(foot*n,0)+' m²';
-  $('c4').textContent=fmt(foot*total,0)+' m³';
-  $('c5').textContent=nx*nz;
-  $('c6').textContent=fmt(conc,1)+' m³';
-  $('c7').textContent=(total/Math.min(L,W)).toFixed(2);
-  $('c8').textContent='$'+fmt(conc*PRICE,0);
-
-  var live=+$('use').value;
-  var w=foot*(DEAD+live);
-  var ncols=nx*nz;
-  loadsU=[];
-  var s0=0, P0=0;
-  for(var q=0;q<n;q++){
-    var P=(n-q)*w/ncols;
-    var s=P/(COL*COL)/1000;
-    if(q===0){P0=P;s0=s;}
-    loadsU.push(s/ALLOW);
-  }
-  var u0=loadsU[0];
-  $('l1').textContent=fmt(n*w/1000,1)+' MN';
-  $('l2').textContent=fmt(P0,0)+' kN';
-  $('l3').textContent=s0.toFixed(1)+' MPa';
-  $('l4').textContent=Math.round(u0*100)+' %';
-  var v=$('verdict');
-  if(u0<0.6){v.textContent='Comfortable: the bottom columns have plenty of spare capacity in this simple model.';v.style.color='#22c55e';}
-  else if(u0<=1){v.textContent='Getting tight: the bottom columns have little spare capacity left.';v.style.color='#eab308';}
-  else{v.textContent='Overstressed: make the columns bigger or reduce the floors.';v.style.color='#ef4444';}
-
-  setFacades();
-  applyColors();
-  drawChart();
-
-  p=n;
-  playing=false;
-  $('bPause').textContent='Pause';
-  applyProgress();
+  if($('showL').checked){var cx=Math.ceil(v.W/6)+1,cz=Math.ceil(v.L/6)+1,c=+$('col').value;
+    for(var i=0;i<v.F&&i<shown;i++){var u=util(i+1,v),co=u<.5?0x5fd08a:u<.8?0xf2b632:0xe0605a;
+      for(var x=0;x<cx;x++)for(var z=0;z<cz;z++){var m=new THREE.Mesh(new THREE.BoxGeometry(Math.max(c,.3),v.H,Math.max(c,.3)),new THREE.MeshLambertMaterial({color:co}));
+        m.position.set(-v.W/2+x*v.W/(cx-1),i*v.H+v.H/2,-v.L/2+z*v.L/(cz-1));bld.add(m)}}}
+  dist=Math.max(v.W,v.L,v.F*v.H)*2+15;
+  update();
 }
-
-function applyProgress(){
-  for(var k=0;k<floors.length;k++){
-    var g=floors[k];
-    if(p>=k+1){g.visible=true;g.scale.y=1;}
-    else if(p>k){g.visible=true;g.scale.y=Math.max(0.001,p-k);}
-    else{g.visible=false;}
-  }
-  roof.visible=p>=N;
-  var poured=perFloor*Math.min(p,N)+(p>=N?roofConc:0);
-  $('barfill').style.width=(100*Math.min(p,N)/N)+'%';
-  $('pc').textContent=fmt(poured,1)+' m³ poured';
-  $('pr').textContent=p>=N?'Complete: '+N+' floors':'Building floor '+Math.min(N,Math.floor(p)+1)+' of '+N;
+var LIM=8;
+function ncols(v){return(Math.ceil(v.W/6)+1)*(Math.ceil(v.L/6)+1)}
+function util(f,v){var q=5+ +$('use').value,c=+$('col').value;return(q*v.W*v.L*(v.F-f+1)/ncols(v))/(c*c)/1000/LIM}
+function progress(){var v=vals(),n=Math.min(shown,v.F),cols=ncols(v),c=+$('col').value;
+  var per=v.W*v.L*.2+cols*c*c*v.H;
+  $('pg').style.width=(n/v.F*100)+'%';
+  $('pT').textContent=(n>=v.F?'Complete: ':'Building: ')+n+' of '+v.F+' floors';
+  $('pV').textContent=(per*n).toFixed(1)+' m³ poured'}
+function update(){
+  var v=vals(),A=v.W*v.L,T=A*v.F,Hh=v.F*v.H;
+  $('vW').textContent=v.W+' m';$('vL').textContent=v.L+' m';$('vF').textContent=v.F;$('vH').textContent=v.H.toFixed(1)+' m';
+  $('rA').textContent=A.toFixed(0)+' m²';$('rT').textContent=T.toFixed(0)+' m²';
+  $('rHt').textContent=Hh.toFixed(1)+' m';$('rV').textContent=(A*Hh).toFixed(0)+' m³';
+  $('rC').textContent=(T*.15).toFixed(1)+' m³';
+  $('rWl').textContent=(2*(v.W+v.L)*Hh).toFixed(0)+' m²';
+  var cols=ncols(v);
+  $('rCo').textContent=cols;
+  var q=5+ +$('use').value,c=+$('col').value;$('vC').textContent=c.toFixed(2)+' m';
+  var P=q*A*v.F,pc=P/cols,st=pc/(c*c)/1000,u=st/LIM;
+  $('lT').textContent=(P/1000).toFixed(1)+' MN';$('lc').textContent=pc.toFixed(0)+' kN';
+  $('ls').textContent=st.toFixed(1)+' MPa';$('lu').textContent=(u*100).toFixed(0)+' %';
+  var h='';for(var f=v.F;f>=1;f--){var w=util(f,v)*100,col=w<50?'#5fd08a':w<80?'#f2b632':'#e0605a';
+    h+='<div class="row"><i>F'+f+'</i><div class="bar" style="width:'+Math.min(w,100)+'%;background:'+col+'"></div></div>'}
+  $('chart').innerHTML=h+'<div class="lim"></div>';
+  $('lr').innerHTML=u<.5?'<span class="safe">Comfortable: the bottom columns have plenty of spare capacity in this simple model.</span>':u<=1?'<span style="color:#f2b632">Getting tight: the columns are working hard. Consider a bigger size.</span>':'<span class="warn">Overstressed: use a bigger column or fewer floors.</span>';
+  progress();
 }
-
-function resize(){
-  var w=box.clientWidth, h=box.clientHeight;
-  renderer.setSize(w,h);
-  camera.aspect=w/h;
-  camera.updateProjectionMatrix();
-  drawChart();
+function draw(){
+  var w=cv.clientWidth,h=cv.clientHeight;
+  if(cv.width!==w*R.getPixelRatio()||cv.height!==h*R.getPixelRatio()){R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+  var cy=vals().F*vals().H/2;
+  cam.position.set(Math.sin(rot)*Math.cos(pit)*dist,cy+Math.sin(pit)*dist,Math.cos(rot)*Math.cos(pit)*dist);
+  cam.lookAt(0,cy,0);R.render(S,cam);requestAnimationFrame(draw);
 }
-
-['fl','fh','le','wi','cs','use'].forEach(function(id){$(id).addEventListener('input',build);});
-$('st').addEventListener('change',setFacades);
-$('ld').addEventListener('change',function(){setFacades();applyColors();});
-$('ro').addEventListener('change',function(){controls.autoRotate=$('ro').checked;});
-$('sp').addEventListener('input',function(){$('spo').textContent=(+$('sp').value).toFixed(1)+' fl/s';});
-$('bBuild').addEventListener('click',function(){p=0;playing=true;$('bPause').textContent='Pause';applyProgress();});
-$('bPause').addEventListener('click',function(){
-  if(p>=N)return;
-  playing=!playing;
-  $('bPause').textContent=playing?'Pause':'Resume';
+// touch + mouse controls
+var pts={},last=0;
+cv.addEventListener('pointerdown',function(e){cv.setPointerCapture(e.pointerId);pts[e.pointerId]=[e.clientX,e.clientY];last=0});
+cv.addEventListener('pointerup',function(e){delete pts[e.pointerId]});
+cv.addEventListener('pointermove',function(e){
+  var p=pts[e.pointerId];if(!p)return;
+  var ids=Object.keys(pts);
+  if(ids.length===1){rot-=(e.clientX-p[0])*.01;pit=Math.max(.05,Math.min(1.4,pit+(e.clientY-p[1])*.01))}
+  pts[e.pointerId]=[e.clientX,e.clientY];
+  if(ids.length===2){var a=pts[ids[0]],b=pts[ids[1]],d=Math.hypot(a[0]-b[0],a[1]-b[1]);
+    if(last)dist=Math.max(8,Math.min(200,dist*last/d));last=d}
 });
-$('bDone').addEventListener('click',function(){p=N;playing=false;$('bPause').textContent='Pause';applyProgress();});
-document.querySelectorAll('.themes button').forEach(function(b){
-  b.addEventListener('click',function(){
-    theme=b.getAttribute('data-t');
-    document.querySelectorAll('.themes button').forEach(function(x){x.classList.remove('on');});
-    b.classList.add('on');
-    build();
-  });
-});
-window.addEventListener('resize',resize);
-$('spo').textContent='1.0 fl/s';
-resize();
-build();
-
-var last=performance.now();
-function animate(now){
-  requestAnimationFrame(animate);
-  var dt=Math.min(0.1,(now-last)/1000);
-  last=now;
-  if(playing){
-    p+=(+$('sp').value)*dt;
-    if(p>=N){p=N;playing=false;$('bPause').textContent='Pause';}
-    applyProgress();
-  }
-  controls.update();
-  renderer.render(scene,camera);
-}
-requestAnimationFrame(animate);
+cv.addEventListener('wheel',function(e){e.preventDefault();dist=Math.max(8,Math.min(200,dist*(1+e.deltaY*.001)))},{passive:false});
+// controls
+['W','L','F','H'].forEach(function(i){$(i).oninput=function(){shown=99;build()}});
+$('use').onchange=build;$('col').oninput=build;$('showL').onchange=build;$('S').oninput=function(){$('vS').textContent=(+$('S').value).toFixed(1)+' fl/s'};
+var tm=null,paused=false;
+function stop(){clearInterval(tm);tm=null}
+function tick(){var n=vals().F;if(paused)return;shown++;build();if(shown>=n){stop();shown=99;progress()}}
+$('bBuild').onclick=function(){stop();paused=false;shown=0;build();tm=setInterval(tick,1000/+$('S').value)};
+$('bPause').onclick=function(){if(!tm&&shown>=99)return;paused=!paused;this.textContent=paused?'Resume':'Pause'};
+$('bShow').onclick=function(){stop();paused=false;$('bPause').textContent='Pause';shown=99;build()};
+document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){
+  document.querySelectorAll('nav button,section').forEach(function(x){x.classList.remove('on')});
+  b.classList.add('on');$(b.dataset.t).classList.add('on');
+}});
+// quiz
+var Q=[
+['What does a column do in a building?',['Carries load down to the foundation','Keeps rain out','Holds the windows'],0],
+['What is dead load?',['People and furniture','The weight of the structure itself','Wind pressure'],1],
+['Which material is strong when squeezed (compression)?',['Concrete','Rope','Paper'],0],
+['What does a bigger column cross-section do to stress?',['Raises it','Lowers it','Nothing'],1],
+['Who should approve a real building design?',['Anyone online','A licensed engineer','The painter'],1]
+],sc=0,ans=0;
+$('quiz').innerHTML=Q.map(function(q,i){return '<div class="q"><p>'+(i+1)+'. '+q[0]+'</p>'+q[1].map(function(o,j){return '<button data-i="'+i+'" data-j="'+j+'">'+o+'</button>'}).join('')+'</div>'}).join('');
+$('quiz').onclick=function(e){
+  var b=e.target;if(b.tagName!=='BUTTON'||b.parentNode.dataset.done)return;
+  var i=+b.dataset.i,j=+b.dataset.j;b.parentNode.dataset.done=1;ans++;
+  var bs=b.parentNode.querySelectorAll('button');
+  bs[Q[i][2]].classList.add('right');
+  if(j===Q[i][2])sc++;else b.classList.add('wrong');
+  $('score').textContent='Score: '+sc+' / '+ans+' (of '+Q.length+')';
+};
+build();draw();
 </script>
 </body>
 </html>
