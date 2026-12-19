@@ -1,17 +1,6 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BuildSmart 3D</title>
-</head>
-<body style="font-family:sans-serif; text-align:center; padding:40px;">
-  <h1>BuildSmart 3D</h1>
-  <p>My first live page. The building comes next.</p>
-</body>
-</html>
-<!DOCTYPE html>
-<html>
-<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BuildSmart 3D</title>
@@ -25,7 +14,7 @@
   .row{display:flex;align-items:center;gap:10px;margin:10px 0;font-size:14px;}
   .row span{width:84px;}
   .row input[type=range]{flex:1;accent-color:#38bdf8;}
-  .row b{width:64px;text-align:right;color:#38bdf8;}
+  .row b{width:74px;text-align:right;color:#38bdf8;}
   .themes{display:flex;gap:8px;margin:14px 0 8px;}
   .themes button{flex:1;padding:10px 0;border:2px solid transparent;border-radius:10px;font-weight:600;color:#fff;font-size:13px;}
   .themes button.on{border-color:#fff;}
@@ -34,6 +23,14 @@
   .card{background:#1e293b;border-radius:12px;padding:10px 12px;}
   .card small{color:#94a3b8;font-size:12px;display:block;}
   .card b{font-size:18px;}
+  .build{background:#1e293b;border-radius:12px;padding:12px;margin:14px 0;}
+  .build h3{margin:0 0 8px;font-size:15px;}
+  .btns{display:flex;gap:8px;}
+  .btns button{flex:1;padding:10px 0;border:0;border-radius:10px;font-weight:600;font-size:13px;color:#fff;background:#334155;}
+  .btns button#bBuild{background:#16a34a;}
+  .bar{height:10px;background:#0f172a;border-radius:6px;overflow:hidden;margin:12px 0 6px;}
+  .bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#38bdf8,#a78bfa);}
+  .prog{display:flex;justify-content:space-between;font-size:13px;color:#94a3b8;}
   .note{font-size:12px;color:#94a3b8;margin-top:14px;line-height:1.5;}
 </style>
 </head>
@@ -41,6 +38,19 @@
 <header>BuildSmart 3D<small>Design a building and see the numbers</small></header>
 <div id="view"></div>
 <div id="panel">
+
+  <div class="build">
+    <h3>Construction</h3>
+    <div class="btns">
+      <button id="bBuild">Build</button>
+      <button id="bPause">Pause</button>
+      <button id="bDone">Show complete</button>
+    </div>
+    <div class="row"><span>Speed</span><input type="range" id="sp" min="0.3" max="4" step="0.1" value="1"><b id="spo"></b></div>
+    <div class="bar"><i id="barfill"></i></div>
+    <div class="prog"><span id="pr"></span><span id="pc"></span></div>
+  </div>
+
   <div class="row"><span>Floors</span><input type="range" id="fl" min="1" max="20" value="8"><b id="flo"></b></div>
   <div class="row"><span>Floor height</span><input type="range" id="fh" min="2.8" max="4.5" step="0.1" value="3"><b id="fho"></b></div>
   <div class="row"><span>Length</span><input type="range" id="le" min="10" max="40" value="22"><b id="leo"></b></div>
@@ -123,17 +133,23 @@ scene.add(grid);
 var group=new THREE.Group();
 scene.add(group);
 var junk=[];
-var facade=null;
+var floors=[], facades=[], roof=null;
+var N=1, perFloor=0, roofConc=0;
+var p=1, playing=false;
 
 function track(o){junk.push(o);return o;}
 function clear(){
   for(var i=group.children.length-1;i>=0;i--){group.remove(group.children[i]);}
   junk.forEach(function(o){o.dispose();});
-  junk=[];
+  junk=[]; floors=[]; facades=[]; roof=null;
 }
-function add(m){m.castShadow=true;m.receiveShadow=true;group.add(m);return m;}
-
-function makeTex(repX,repY,t){
+function put(parent,m,shadow){
+  m.castShadow=shadow!==false;
+  m.receiveShadow=true;
+  parent.add(m);
+  return m;
+}
+function makeTex(repX,t){
   var c=document.createElement('canvas');
   c.width=c.height=128;
   var g=c.getContext('2d');
@@ -143,7 +159,7 @@ function makeTex(repX,repY,t){
   g.fillStyle=t.wall; g.fillRect(62,22,4,70);
   var tex=new THREE.CanvasTexture(c);
   tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
-  tex.repeat.set(repX,repY);
+  tex.repeat.set(repX,1);
   return track(tex);
 }
 function faceMat(tex,t){
@@ -156,6 +172,7 @@ function build(){
   var t=THEMES[theme];
   var n=+$('fl').value, H=+$('fh').value, L=+$('le').value, W=+$('wi').value;
   var total=n*H;
+  N=n;
 
   scene.background.set(t.sky);
   scene.fog.color.set(t.sky);
@@ -165,40 +182,45 @@ function build(){
 
   var slabGeo=track(new THREE.BoxGeometry(L,SLAB,W));
   var slabMat=track(new THREE.MeshLambertMaterial({color:t.slab}));
-  for(var k=0;k<=n;k++){
-    var s=add(new THREE.Mesh(slabGeo,slabMat));
-    s.position.y=k*H+SLAB/2;
-  }
-
-  var fw=L-0.6, fd=W-0.6, fhgt=total-SLAB;
-  var tx=makeTex(Math.max(1,Math.round(fd/4)),n,t);
-  var tz=makeTex(Math.max(1,Math.round(fw/4)),n,t);
-  var mx=faceMat(tx,t), mz=faceMat(tz,t);
-  var top=track(new THREE.MeshLambertMaterial({color:t.slab}));
-  facade=add(new THREE.Mesh(track(new THREE.BoxGeometry(fw,fhgt,fd)),[mx,mx,top,top,mz,mz]));
-  facade.position.y=SLAB+fhgt/2;
-  facade.castShadow=false;
-
+  var fw=L-0.6, fd=W-0.6, fhgt=H-SLAB;
+  var mx=faceMat(makeTex(Math.max(1,Math.round(fd/4)),t),t);
+  var mz=faceMat(makeTex(Math.max(1,Math.round(fw/4)),t),t);
+  var topMat=track(new THREE.MeshLambertMaterial({color:t.slab}));
+  var facGeo=track(new THREE.BoxGeometry(fw,fhgt,fd));
   var nx=Math.ceil(L/5)+1, nz=Math.ceil(W/5)+1;
-  var colGeo=track(new THREE.BoxGeometry(COL,total+SLAB,COL));
+  var colGeo=track(new THREE.BoxGeometry(COL,H,COL));
   var colMat=track(new THREE.MeshLambertMaterial({color:0x64748b}));
-  for(var i=0;i<nx;i++){
-    for(var j=0;j<nz;j++){
-      var c=add(new THREE.Mesh(colGeo,colMat));
-      c.position.set(-L/2+COL/2+i*(L-COL)/(nx-1),(total+SLAB)/2,-W/2+COL/2+j*(W-COL)/(nz-1));
+
+  for(var k=0;k<n;k++){
+    var g=new THREE.Group();
+    g.position.y=k*H;
+    put(g,new THREE.Mesh(slabGeo,slabMat)).position.y=SLAB/2;
+    var f=put(g,new THREE.Mesh(facGeo,[mx,mx,topMat,topMat,mz,mz]),false);
+    f.position.y=SLAB+fhgt/2;
+    facades.push(f);
+    for(var i=0;i<nx;i++){
+      for(var j=0;j<nz;j++){
+        var c=put(g,new THREE.Mesh(colGeo,colMat));
+        c.position.set(-L/2+COL/2+i*(L-COL)/(nx-1),H/2,-W/2+COL/2+j*(W-COL)/(nz-1));
+      }
     }
+    group.add(g);
+    floors.push(g);
   }
 
-  var core=add(new THREE.Mesh(track(new THREE.BoxGeometry(4,2.5,4)),track(new THREE.MeshLambertMaterial({color:0x475569}))));
-  core.position.y=total+SLAB+1.25;
+  roof=new THREE.Group();
+  roof.position.y=n*H;
+  put(roof,new THREE.Mesh(slabGeo,slabMat)).position.y=SLAB/2;
+  put(roof,new THREE.Mesh(track(new THREE.BoxGeometry(4,2.5,4)),track(new THREE.MeshLambertMaterial({color:0x475569})))).position.y=SLAB+1.25;
+  group.add(roof);
 
-  facade.visible=!$('st').checked;
+  facades.forEach(function(f){f.visible=!$('st').checked;});
   controls.target.set(0,total/2,0);
 
   var foot=L*W;
-  var slabC=foot*SLAB*(n+1);
-  var colC=nx*nz*COL*COL*total;
-  var conc=slabC+colC;
+  perFloor=foot*SLAB+nx*nz*COL*COL*H;
+  roofConc=foot*SLAB;
+  var conc=perFloor*n+roofConc;
 
   $('flo').textContent=n;
   $('fho').textContent=H.toFixed(1)+' m';
@@ -212,6 +234,25 @@ function build(){
   $('c6').textContent=fmt(conc,1)+' m³';
   $('c7').textContent=(total/Math.min(L,W)).toFixed(2);
   $('c8').textContent='$'+fmt(conc*PRICE,0);
+
+  p=n;
+  playing=false;
+  $('bPause').textContent='Pause';
+  applyProgress();
+}
+
+function applyProgress(){
+  for(var k=0;k<floors.length;k++){
+    var g=floors[k];
+    if(p>=k+1){g.visible=true;g.scale.y=1;}
+    else if(p>k){g.visible=true;g.scale.y=Math.max(0.001,p-k);}
+    else{g.visible=false;}
+  }
+  roof.visible=p>=N;
+  var poured=perFloor*Math.min(p,N)+(p>=N?roofConc:0);
+  $('barfill').style.width=(100*Math.min(p,N)/N)+'%';
+  $('pc').textContent=fmt(poured,1)+' m³ poured';
+  $('pr').textContent=p>=N?'Complete: '+N+' floors':'Building floor '+Math.min(N,Math.floor(p)+1)+' of '+N;
 }
 
 function resize(){
@@ -222,8 +263,16 @@ function resize(){
 }
 
 ['fl','fh','le','wi'].forEach(function(id){$(id).addEventListener('input',build);});
-$('st').addEventListener('change',function(){if(facade)facade.visible=!$('st').checked;});
+$('st').addEventListener('change',function(){facades.forEach(function(f){f.visible=!$('st').checked;});});
 $('ro').addEventListener('change',function(){controls.autoRotate=$('ro').checked;});
+$('sp').addEventListener('input',function(){$('spo').textContent=(+$('sp').value).toFixed(1)+' fl/s';});
+$('bBuild').addEventListener('click',function(){p=0;playing=true;$('bPause').textContent='Pause';applyProgress();});
+$('bPause').addEventListener('click',function(){
+  if(p>=N)return;
+  playing=!playing;
+  $('bPause').textContent=playing?'Pause':'Resume';
+});
+$('bDone').addEventListener('click',function(){p=N;playing=false;$('bPause').textContent='Pause';applyProgress();});
 document.querySelectorAll('.themes button').forEach(function(b){
   b.addEventListener('click',function(){
     theme=b.getAttribute('data-t');
@@ -233,15 +282,24 @@ document.querySelectorAll('.themes button').forEach(function(b){
   });
 });
 window.addEventListener('resize',resize);
+$('spo').textContent='1.0 fl/s';
 resize();
 build();
 
-function animate(){
+var last=performance.now();
+function animate(now){
   requestAnimationFrame(animate);
+  var dt=Math.min(0.1,(now-last)/1000);
+  last=now;
+  if(playing){
+    p+=(+$('sp').value)*dt;
+    if(p>=N){p=N;playing=false;$('bPause').textContent='Pause';}
+    applyProgress();
+  }
   controls.update();
   renderer.render(scene,camera);
 }
-animate();
+requestAnimationFrame(animate);
 </script>
 </body>
 </html>
