@@ -9,3 +9,239 @@
   <p>My first live page. The building comes next.</p>
 </body>
 </html>
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BuildSmart 3D</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;}
+  header{padding:14px 16px;background:linear-gradient(90deg,#2563eb,#7c3aed);font-size:20px;font-weight:700;}
+  header small{display:block;font-size:12px;font-weight:400;opacity:.85;}
+  #view{width:100%;height:50vh;touch-action:none;}
+  #panel{padding:12px 16px 28px;}
+  .row{display:flex;align-items:center;gap:10px;margin:10px 0;font-size:14px;}
+  .row span{width:84px;}
+  .row input[type=range]{flex:1;accent-color:#38bdf8;}
+  .row b{width:64px;text-align:right;color:#38bdf8;}
+  .themes{display:flex;gap:8px;margin:14px 0 8px;}
+  .themes button{flex:1;padding:10px 0;border:2px solid transparent;border-radius:10px;font-weight:600;color:#fff;font-size:13px;}
+  .themes button.on{border-color:#fff;}
+  .opts{display:flex;gap:18px;font-size:14px;margin:10px 0 14px;}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .card{background:#1e293b;border-radius:12px;padding:10px 12px;}
+  .card small{color:#94a3b8;font-size:12px;display:block;}
+  .card b{font-size:18px;}
+  .note{font-size:12px;color:#94a3b8;margin-top:14px;line-height:1.5;}
+</style>
+</head>
+<body>
+<header>BuildSmart 3D<small>Design a building and see the numbers</small></header>
+<div id="view"></div>
+<div id="panel">
+  <div class="row"><span>Floors</span><input type="range" id="fl" min="1" max="20" value="8"><b id="flo"></b></div>
+  <div class="row"><span>Floor height</span><input type="range" id="fh" min="2.8" max="4.5" step="0.1" value="3"><b id="fho"></b></div>
+  <div class="row"><span>Length</span><input type="range" id="le" min="10" max="40" value="22"><b id="leo"></b></div>
+  <div class="row"><span>Width</span><input type="range" id="wi" min="8" max="30" value="14"><b id="wio"></b></div>
+
+  <div class="themes">
+    <button data-t="ocean" class="on" style="background:#2b7bd1">Ocean</button>
+    <button data-t="sunset" style="background:#d9531e">Sunset</button>
+    <button data-t="forest" style="background:#2f8f5b">Forest</button>
+    <button data-t="night" style="background:#4338ca">Night</button>
+  </div>
+
+  <div class="opts">
+    <label><input type="checkbox" id="st"> Structure only</label>
+    <label><input type="checkbox" id="ro" checked> Auto-rotate</label>
+  </div>
+
+  <div class="grid">
+    <div class="card"><small>Building height</small><b id="c1"></b></div>
+    <div class="card"><small>Footprint area</small><b id="c2"></b></div>
+    <div class="card"><small>Total floor area</small><b id="c3"></b></div>
+    <div class="card"><small>Volume</small><b id="c4"></b></div>
+    <div class="card"><small>Columns</small><b id="c5"></b></div>
+    <div class="card"><small>Concrete</small><b id="c6"></b></div>
+    <div class="card"><small>Height / width</small><b id="c7"></b></div>
+    <div class="card"><small>Rough cost</small><b id="c8"></b></div>
+  </div>
+  <div class="note">Educational model only. Slabs are 0.2 m thick, columns are 0.5 m square on a grid of about 5 m, and concrete is priced at a flat $150 per m³. Not for real structural design.</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+var $=function(id){return document.getElementById(id);};
+var box=$('view');
+var SLAB=0.2, COL=0.5, PRICE=150;
+
+var THEMES={
+  ocean:{sky:0x9ad1f5,ground:0xcfe3d4,wall:'#e8eef5',win:'#2b7bd1',slab:0xb8c2cc,basic:false,amb:0.7,sun:0.8},
+  sunset:{sky:0xf8b27a,ground:0xe9d3b4,wall:'#fbe9d7',win:'#d9531e',slab:0xc9b8a8,basic:false,amb:0.7,sun:0.8},
+  forest:{sky:0xbfe3b4,ground:0x8fbf7a,wall:'#e9f1e4',win:'#2f8f5b',slab:0xb5c4aa,basic:false,amb:0.7,sun:0.8},
+  night:{sky:0x0b1226,ground:0x1b2438,wall:'#1a2236',win:'#ffd24a',slab:0x3a4560,basic:true,amb:0.35,sun:0.25}
+};
+var theme='ocean';
+
+var scene=new THREE.Scene();
+scene.background=new THREE.Color(0x9ad1f5);
+scene.fog=new THREE.Fog(0x9ad1f5,90,260);
+var camera=new THREE.PerspectiveCamera(50,1,0.1,600);
+camera.position.set(42,28,42);
+var renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.shadowMap.enabled=true;
+box.appendChild(renderer.domElement);
+var controls=new THREE.OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;
+controls.autoRotate=true;
+controls.autoRotateSpeed=1.5;
+controls.maxPolarAngle=Math.PI/2-0.02;
+
+var amb=new THREE.AmbientLight(0xffffff,0.7);
+scene.add(amb);
+var sun=new THREE.DirectionalLight(0xffffff,0.8);
+sun.position.set(30,60,25);
+sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);
+var sc=sun.shadow.camera;
+sc.left=-60; sc.right=60; sc.top=60; sc.bottom=-60; sc.near=1; sc.far=220;
+scene.add(sun);
+
+var ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),new THREE.MeshLambertMaterial({color:0xcfe3d4}));
+ground.rotation.x=-Math.PI/2;
+ground.receiveShadow=true;
+scene.add(ground);
+var grid=new THREE.GridHelper(120,60,0x000000,0x000000);
+grid.position.y=0.02;
+grid.material.transparent=true;
+grid.material.opacity=0.12;
+scene.add(grid);
+
+var group=new THREE.Group();
+scene.add(group);
+var junk=[];
+var facade=null;
+
+function track(o){junk.push(o);return o;}
+function clear(){
+  for(var i=group.children.length-1;i>=0;i--){group.remove(group.children[i]);}
+  junk.forEach(function(o){o.dispose();});
+  junk=[];
+}
+function add(m){m.castShadow=true;m.receiveShadow=true;group.add(m);return m;}
+
+function makeTex(repX,repY,t){
+  var c=document.createElement('canvas');
+  c.width=c.height=128;
+  var g=c.getContext('2d');
+  g.fillStyle=t.wall; g.fillRect(0,0,128,128);
+  g.fillStyle=t.win; g.fillRect(16,22,96,70);
+  g.fillStyle='rgba(255,255,255,0.25)'; g.fillRect(16,22,96,14);
+  g.fillStyle=t.wall; g.fillRect(62,22,4,70);
+  var tex=new THREE.CanvasTexture(c);
+  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+  tex.repeat.set(repX,repY);
+  return track(tex);
+}
+function faceMat(tex,t){
+  return track(t.basic?new THREE.MeshBasicMaterial({map:tex}):new THREE.MeshLambertMaterial({map:tex}));
+}
+function fmt(x,d){return x.toLocaleString(undefined,{maximumFractionDigits:d});}
+
+function build(){
+  clear();
+  var t=THEMES[theme];
+  var n=+$('fl').value, H=+$('fh').value, L=+$('le').value, W=+$('wi').value;
+  var total=n*H;
+
+  scene.background.set(t.sky);
+  scene.fog.color.set(t.sky);
+  ground.material.color.set(t.ground);
+  amb.intensity=t.amb;
+  sun.intensity=t.sun;
+
+  var slabGeo=track(new THREE.BoxGeometry(L,SLAB,W));
+  var slabMat=track(new THREE.MeshLambertMaterial({color:t.slab}));
+  for(var k=0;k<=n;k++){
+    var s=add(new THREE.Mesh(slabGeo,slabMat));
+    s.position.y=k*H+SLAB/2;
+  }
+
+  var fw=L-0.6, fd=W-0.6, fhgt=total-SLAB;
+  var tx=makeTex(Math.max(1,Math.round(fd/4)),n,t);
+  var tz=makeTex(Math.max(1,Math.round(fw/4)),n,t);
+  var mx=faceMat(tx,t), mz=faceMat(tz,t);
+  var top=track(new THREE.MeshLambertMaterial({color:t.slab}));
+  facade=add(new THREE.Mesh(track(new THREE.BoxGeometry(fw,fhgt,fd)),[mx,mx,top,top,mz,mz]));
+  facade.position.y=SLAB+fhgt/2;
+  facade.castShadow=false;
+
+  var nx=Math.ceil(L/5)+1, nz=Math.ceil(W/5)+1;
+  var colGeo=track(new THREE.BoxGeometry(COL,total+SLAB,COL));
+  var colMat=track(new THREE.MeshLambertMaterial({color:0x64748b}));
+  for(var i=0;i<nx;i++){
+    for(var j=0;j<nz;j++){
+      var c=add(new THREE.Mesh(colGeo,colMat));
+      c.position.set(-L/2+COL/2+i*(L-COL)/(nx-1),(total+SLAB)/2,-W/2+COL/2+j*(W-COL)/(nz-1));
+    }
+  }
+
+  var core=add(new THREE.Mesh(track(new THREE.BoxGeometry(4,2.5,4)),track(new THREE.MeshLambertMaterial({color:0x475569}))));
+  core.position.y=total+SLAB+1.25;
+
+  facade.visible=!$('st').checked;
+  controls.target.set(0,total/2,0);
+
+  var foot=L*W;
+  var slabC=foot*SLAB*(n+1);
+  var colC=nx*nz*COL*COL*total;
+  var conc=slabC+colC;
+
+  $('flo').textContent=n;
+  $('fho').textContent=H.toFixed(1)+' m';
+  $('leo').textContent=L+' m';
+  $('wio').textContent=W+' m';
+  $('c1').textContent=fmt(total,1)+' m';
+  $('c2').textContent=fmt(foot,0)+' m²';
+  $('c3').textContent=fmt(foot*n,0)+' m²';
+  $('c4').textContent=fmt(foot*total,0)+' m³';
+  $('c5').textContent=nx*nz;
+  $('c6').textContent=fmt(conc,1)+' m³';
+  $('c7').textContent=(total/Math.min(L,W)).toFixed(2);
+  $('c8').textContent='$'+fmt(conc*PRICE,0);
+}
+
+function resize(){
+  var w=box.clientWidth, h=box.clientHeight;
+  renderer.setSize(w,h);
+  camera.aspect=w/h;
+  camera.updateProjectionMatrix();
+}
+
+['fl','fh','le','wi'].forEach(function(id){$(id).addEventListener('input',build);});
+$('st').addEventListener('change',function(){if(facade)facade.visible=!$('st').checked;});
+$('ro').addEventListener('change',function(){controls.autoRotate=$('ro').checked;});
+document.querySelectorAll('.themes button').forEach(function(b){
+  b.addEventListener('click',function(){
+    theme=b.getAttribute('data-t');
+    document.querySelectorAll('.themes button').forEach(function(x){x.classList.remove('on');});
+    b.classList.add('on');
+    build();
+  });
+});
+window.addEventListener('resize',resize);
+resize();
+build();
+
+function animate(){
+  requestAnimationFrame(animate);
+  controls.update();
+  renderer.render(scene,camera);
+}
+animate();
+</script>
+</body>
+</html>
