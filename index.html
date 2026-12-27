@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BuildSmart 3D</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#14467a">
 <p id="msg">Loading BuildSmart 3D…</p>
 <script>
 (async()=>{try{
@@ -7,6 +8,9 @@
  const [base,ui]=await Promise.all([get('base.txt'),get('ui.js')]);
  const p=[...base.matchAll(/<<'EOF'\n([\s\S]*?)\nEOF/g)].map(m=>m[1]);
  if(p.length<3)throw Error('base.txt is incomplete');
- document.open();document.write(p[0]+'\n'+p[1]+'\n'+p[2]+'\n'+ui+'\n<\/script></body></html>');document.close();
+ const tags='<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#14467a"><link rel="apple-touch-icon" href="icon-192.png">';
+ let page=p[0]+'\n'+p[1]+'\n'+p[2]+'\n'+ui+'\n<\/script></body></html>';
+ page=/<\/head>/i.test(page)?page.replace(/<\/head>/i,()=>tags+'</head>'):page.replace(/<\/body><\/html>$/,()=>tags+'</body></html>');
+ document.open();document.write(page);document.close();
 }catch(e){document.getElementById('msg').textContent=e.message}})();
 </script>
