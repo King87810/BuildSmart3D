@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BuildSmart 3D</title>
+<p id="msg">Loading BuildSmart 3D…</p>
+<script>
+(async()=>{try{
+ const get=async f=>{const r=await fetch(f,{cache:'no-cache'});if(!r.ok)throw Error(f+' not found');return (await r.text()).replace(/\r/g,'')};
+ const [base,ui]=await Promise.all([get('base.txt'),get('ui.js')]);
+ const p=[...base.matchAll(/<<'EOF'\n([\s\S]*?)\nEOF/g)].map(m=>m[1]);
+ if(p.length<3)throw Error('base.txt is incomplete');
+ document.open();document.write(p[0]+'\n'+p[1]+'\n'+p[2]+'\n'+ui+'\n<\/script></body></html>');document.close();
+}catch(e){document.getElementById('msg').textContent=e.message}})();
+</script>
